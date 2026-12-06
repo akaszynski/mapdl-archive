@@ -78,7 +78,7 @@ class Archive(Mesh):
     ----------
     filename : string, pathlib.Path
         Filename of block formatted cdb file. Should end in ``".inp"``,
-        ``".cdb"``, ``".dat"``, or ``".npz"``. Uppercase extensions allowed.
+        ``".cdb"``, or ``".dat"``. Uppercase extensions allowed.
     read_parameters : bool, default: False
         Optionally read parameters from the archive file.
     parse_vtk : bool, default: True
@@ -182,23 +182,15 @@ class Archive(Mesh):
                 keyopt=self._archive.keyopt,
             )
         elif suffix == ".npz":
-            data = np.load(filename, allow_pickle=True)
-            super().__init__(
-                data["nnum"],
-                data["nodes"],
-                data["node_angles"],
-                data["elem"],
-                data["elem_off"],
-                data["ekey"],
-                data["rnum"],
-                node_comps={k: v.tolist() for k, v in data["node_comps"].item().items()},
-                elem_comps={k: v.tolist() for k, v in data["elem_comps"].item().items()},
-                rdat=data["rdat"].tolist(),
-                keyopt={k: v for k, v in data["keyopt"].item().items()},
+            # Reading NumPy archives was removed: the format stored pickled
+            # object arrays, and loading them could execute arbitrary code.
+            raise ValueError(
+                "Reading NumPy '.npz' files is no longer supported. Read the "
+                "original '.cdb', '.dat', or '.inp' file instead."
             )
         else:
             raise ValueError(
-                f'File extension should end in ".inp", ".cdb", ".dat", or ".npz", not {suffix}'
+                f'File extension should end in ".inp", ".cdb", or ".dat", not {suffix}'
             )
 
         self._allowable_types = allowable_types
@@ -207,9 +199,6 @@ class Archive(Mesh):
 
         if parse_vtk:
             self._grid = self._parse_vtk(allowable_types, force_linear, null_unallowed)
-
-    def _read_from_numpy(self, filename: pathlib.Path) -> None:
-        """Read and initialize from a numpy npz file."""
 
     @property
     def filename(self) -> str:
@@ -370,37 +359,6 @@ class Archive(Mesh):
             dest_file.seek(0, io.SEEK_END)
 
             shutil.copyfileobj(src_file, dest_file)
-
-    def save_as_numpy(self, filename: PathLike) -> None:
-        """Save this archive as a numpy "npz" file.
-
-        This reduces the file size by around 50% compared with the Ansys
-        blocked file format.
-
-        Parameters
-        ----------
-        filename : str | pathlib.Path
-            Path to save the numpy file.
-
-        """
-        filename = str(filename)
-        if not filename.endswith("npz"):
-            raise ValueError("Filename must end with '.npz'")
-
-        np.savez(
-            filename,
-            nnum=self._nnum,
-            nodes=self._nodes,
-            node_angles=self._node_angles,
-            elem=self._elem,
-            elem_off=self._elem_off,
-            ekey=self._ekey,
-            rnum=self._rnum,
-            node_comps=self._node_comps,  # type: ignore
-            elem_comps=self._elem_comps,  # type: ignore
-            rdat=self._rdat,
-            keyopt=self._keyopt,  # type: ignore
-        )
 
 
 def _generate_etblock(
